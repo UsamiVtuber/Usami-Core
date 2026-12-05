@@ -3,8 +3,9 @@
  * Separação intencional do operational-memory (schema fixo) para permitir
  * campos ricos (metadata, tags, duração real, etc.).
  */
-import { mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { writeJsonAtomic } from '../../src/atomic-json.js';
 import { dataDir as resolveDataDir } from '../../src/data-paths.js';
 import { randomBytes } from 'node:crypto';
 
@@ -25,17 +26,8 @@ export function createTimerSessionStore({ dataDir = resolveDataDir(), filePath =
   }
 
   function persist() {
-    mkdirSync(dirname(filePath), { recursive: true });
     data.updatedAt = new Date(now()).toISOString();
-    const temporary = `${filePath}.${process.pid}.${Date.now()}.tmp`;
-    writeFileSync(temporary, JSON.stringify(data, null, 2), 'utf8');
-    try {
-      renameSync(temporary, filePath);
-    } catch (error) {
-      try { unlinkSync(temporary); } catch {}
-      if (error?.code !== 'EEXIST' && error?.code !== 'EPERM') throw error;
-    }
-    return data;
+    return writeJsonAtomic(filePath, data);
   }
 
   function load() {

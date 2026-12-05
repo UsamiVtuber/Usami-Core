@@ -11,9 +11,10 @@
  * Escrita atômica (tmp + rename, o padrão do `bond-store.js`): crash no meio da
  * gravação não corrompe o arquivo anterior. O relógio é injetável.
  */
-import { mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
+import { writeJsonAtomic } from './atomic-json.js';
 import { dataDir as resolveDataDir } from './data-paths.js';
 import { AGENT_SCHEMAS, validateOperationalRecord } from './agent-contracts.js';
 
@@ -54,17 +55,8 @@ export function createOperationalMemoryStore({ dataDir = resolveDataDir(), fileP
   }
 
   function persist() {
-    mkdirSync(dirname(filePath), { recursive: true });
     data.updatedAt = isoNow();
-    const temporary = `${filePath}.${process.pid}.${Date.now()}.tmp`;
-    writeFileSync(temporary, JSON.stringify(data, null, 2), 'utf8');
-    try {
-      renameSync(temporary, filePath);
-    } catch (error) {
-      try { unlinkSync(temporary); } catch {}
-      if (error?.code !== 'EEXIST' && error?.code !== 'EPERM') throw error;
-    }
-    return data;
+    return writeJsonAtomic(filePath, data);
   }
 
   // Registro inválido é erro, não descarte: o arquivo é a fonte da verdade, e
