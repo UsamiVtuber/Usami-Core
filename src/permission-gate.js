@@ -13,9 +13,10 @@
  * novas escritas até o operador resolver o arquivo, em vez de esquecer uma
  * revogação em silêncio.
  */
-import { mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
+import { writeJsonAtomic } from './atomic-json.js';
 import { dataDir as resolveDataDir } from './data-paths.js';
 import { permissionRequiresConfirmation } from './agent-contracts.js';
 
@@ -70,17 +71,8 @@ export function createPermissionGate({
   }
 
   function persist() {
-    mkdirSync(dirname(filePath), { recursive: true });
     data.updatedAt = isoNow();
-    const temporary = `${filePath}.${process.pid}.${Date.now()}.tmp`;
-    writeFileSync(temporary, JSON.stringify(data, null, 2), 'utf8');
-    try {
-      renameSync(temporary, filePath);
-    } catch (error) {
-      try { unlinkSync(temporary); } catch {}
-      if (error?.code !== 'EEXIST' && error?.code !== 'EPERM') throw error;
-    }
-    return data;
+    return writeJsonAtomic(filePath, data);
   }
 
   // Revogação inválida derruba o load: descartá-la seria liberar acesso que o
