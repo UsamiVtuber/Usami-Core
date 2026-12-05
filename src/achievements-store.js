@@ -7,9 +7,10 @@
  * relógio injetável (`now`) para os testes. Desbloqueio é idempotente: uma vez
  * gravado, `unlockedAt` nunca é reescrito por reavaliações posteriores.
  */
-import { mkdirSync, readFileSync, writeFileSync, renameSync, unlinkSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ACHIEVEMENTS } from './achievements.js';
+import { writeJsonAtomic } from './atomic-json.js';
 
 const ACHIEVEMENTS_FILE = 'achievements.json';
 const ACHIEVEMENTS_VERSION = 1;
@@ -45,17 +46,8 @@ export function createAchievementsStore({ dataDir, now = () => Date.now() } = {}
   let data = defaultData();
 
   function persist() {
-    mkdirSync(dataDir, { recursive: true });
     data.updatedAt = new Date(now()).toISOString();
-    const temporary = `${filePath}.${process.pid}.${Date.now()}.tmp`;
-    writeFileSync(temporary, JSON.stringify(data, null, 2), 'utf8');
-    try {
-      renameSync(temporary, filePath);
-    } catch (error) {
-      try { unlinkSync(temporary); } catch {}
-      if (error?.code !== 'EEXIST' && error?.code !== 'EPERM') throw error;
-    }
-    return data;
+    return writeJsonAtomic(filePath, data);
   }
 
   const snapshot = () => ({ version: data.version, unlocked: { ...data.unlocked }, updatedAt: data.updatedAt });

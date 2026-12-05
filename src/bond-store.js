@@ -9,8 +9,9 @@
  * meio da gravação não corrompe o arquivo anterior. O relógio é injetável
  * (`now`) para os testes.
  */
-import { mkdirSync, readFileSync, writeFileSync, renameSync, unlinkSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { writeJsonAtomic } from './atomic-json.js';
 import {
   BOND_LOG_LIMIT,
   MAX_BOND_XP,
@@ -60,17 +61,8 @@ export function createBondStore({ dataDir, now = () => Date.now() } = {}) {
   let data = defaultData();
 
   function persist() {
-    mkdirSync(dataDir, { recursive: true });
     data.updatedAt = new Date(now()).toISOString();
-    const temporary = `${filePath}.${process.pid}.${Date.now()}.tmp`;
-    writeFileSync(temporary, JSON.stringify(data, null, 2), 'utf8');
-    try {
-      renameSync(temporary, filePath);
-    } catch (error) {
-      try { unlinkSync(temporary); } catch {}
-      if (error?.code !== 'EEXIST' && error?.code !== 'EPERM') throw error;
-    }
-    return data;
+    return writeJsonAtomic(filePath, data);
   }
 
   // `meters` existe para as UIs desenharem cada barra sem repetir os thresholds
